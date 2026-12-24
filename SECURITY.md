@@ -113,7 +113,7 @@ A read-only copy of it starts when the bar opens. It answers keyboard focus ques
 
 If the Windows UI Automation helpers fail to start three times in a row, Opensky stops trying to launch them until the app restarts. A failed check doesn’t authorize input.
 
-With multiple Windows displays, the first action after the helper closes can wait up to 4.8 seconds for it to start. Its startup reply contains no window information. Opensky then asks for the current focus and checks the shared display. **Stop** cancels the wait. A timeout or an ambiguous window prevents input.
+With multiple Windows displays, the first action after the helper closes can wait up to 4.8 seconds for it to start. Its startup reply contains no window information. Opensky then asks for the current focus and checks the shared display. **One window only** waits in the same way when you open the bar, choose a window or send a request. **Stop** cancels the wait. A timeout or an ambiguous window prevents input.
 
 An explicit search by name on Windows can take longer than a quick scan. A separate read-only helper can stay ready during the task so each check sees a fresh list without starting the program again. It gets no search text. It stops on cancellation, at the end of the task or after 30 seconds without work. A timed-out or incomplete search never establishes that a name is unique.
 
