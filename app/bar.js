@@ -103,7 +103,7 @@ function refresh() {
       : tr("Learning · {count}/8", { count: lesson.count })
     : hasReply
       ? tr("Ask a follow-up…")
-      : hint || (prefs?.oneWindow ? tr("One window only") : tr("Ask Opensky…"));
+      : hint || (prefs?.oneWindow ? tr("One window only") : tr("Ask VoiceKit or type /kit…"));
   closeReply.hidden = !!lesson || !hasReply || !idle || running;
   closeReply.title = tr("Close");
   closeReply.setAttribute("aria-label", closeReply.title);
@@ -426,6 +426,35 @@ async function startVoice(automatic, trialId) {
 $("command").onsubmit = async (e) => {
   e.preventDefault();
   if (input.value.trim()) {
+    if (!lesson && !practice) {
+      const draft = kitDraft(input.value);
+      if (draft) {
+        if (voice || busy || mode !== "idle") return;
+        closeSheet();
+        if (draft.prompt) {
+          input.value = draft.prompt;
+          openSheet("reply", h(".reply", null, h("b", null, "Review before sending"), h("p", null, draft.prompt), h("p", null, "Press Enter to submit to your selected AI. Check your screen sharing settings first.")));
+        } else if (draft.missing) {
+          input.value = "/" + draft.key + " ";
+          openSheet("reply", reply("**" + draft.title + "**\nAdd notes after the command, then press Enter to preview."));
+        } else {
+          input.value = "";
+          const menu = reply("**VoiceKit  /  KIT Intellect**\nChoose a template and add your notes. Preview locally before submitting.");
+          for (const [key, [title]] of Object.entries(kitRecipes)) {
+            menu.append(h("button.btn.sm", { type: "button", onclick: () => {
+              input.value = "/" + key + " ";
+              closeSheet();
+              refresh();
+              input.focus();
+            } }, "/" + key + "  ·  " + title));
+          }
+          openSheet("reply", menu);
+        }
+        refresh();
+        input.focus();
+        return;
+      }
+    }
     clearTimeout(startErrorTimer);
     closeSheet();
     // Keep a rejected edit in place. Only the main process can end review.

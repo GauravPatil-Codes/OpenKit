@@ -187,11 +187,14 @@ const screens = {
       stop,
     );
     show(
-      h(".stage.in", null, bar),
+      h(".stage.in", null, bar,
+        h(".kit-brand", null, "VoiceKit  ·  KIT Intellect"),
+        h(".kit-credit", null, "A proud product of KIT Intellect Consulting Services  ·  kitintellect.com"),
+      ),
       copy(
-        tr("Your computer, by voice"),
+        tr("Your work, by voice"),
         tr(
-          "Say what you want, or type it. Opensky sees your screen and does the clicking.",
+          "Speak or type a request. Type /kit for meeting notes, project updates and Marathi drafts.",
         ),
       ),
       foot(primary(tr("Set up Opensky"), after)),

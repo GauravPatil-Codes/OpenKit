@@ -1,10 +1,10 @@
 {
   "name": "opensky",
-  "productName": "Opensky",
+  "productName": "VoiceKit",
   "version": "0.9.12",
   "private": true,
-  "description": "Control your desktop by voice or text",
-  "author": "Saad Kamal and Opensky contributors",
+  "description": "VoiceKit • KIT Intellect desktop assistant",
+  "author": "KIT Intellect Consultant Services India Pvt. Ltd.",
   "main": "app/main.js",
   "scripts": {
     "start": "node scripts/start.js",
@@ -39,23 +39,18 @@
     "assets": "node scripts/assets.js && node scripts/start.js scripts/covers.js",
     "demo-previews": "node scripts/start.js scripts/demo-previews.js",
     "screenshots": "node scripts/start.js scripts/screenshots.js",
-    "costs": "node scripts/costs.js"
+    "costs": "node scripts/costs.js",
+    "voicekit:win": "npm run servers && electron-builder --win nsis zip --x64 --publish never"
   },
   "build": {
-    "appId": "app.opensky.desktop",
+    "appId": "com.kitintellect.voicekit",
     "files": [
       "app/**",
       "assets/**",
       "!node_modules/@tesseract.js-data/eng/4.0.0/**"
     ],
     "npmRebuild": false,
-    "publish": {
-      "provider": "generic",
-      "url": "https://github.com/saadkamal/opensky/releases/latest/download/",
-      "publisherName": [
-        "Monstar Lab Pte Ltd"
-      ]
-    },
+    "publish": null,
     "mac": {
       "extraResources": [
         {
@@ -169,7 +164,7 @@
         "assets/icon.png"
       ]
     },
-    "artifactName": "Opensky-${version}-${os}-${arch}.${ext}",
+    "artifactName": "VoiceKit-${version}-${os}-${arch}.${ext}",
     "extraResources": [
       "LICENSE"
     ],
@@ -181,7 +176,7 @@
       "oneClick": true,
       "perMachine": false,
       "packElevateHelper": false,
-      "artifactName": "Opensky-${version}-win-${arch}-Setup.exe"
+      "artifactName": "VoiceKit-${version}-win-${arch}-Setup.exe"
     }
   },
   "devDependencies": {
@@ -202,11 +197,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/saadkamal/opensky.git"
+    "url": "git+https://github.com/GauravPatil-Codes/OpenKit.git"
   },
-  "homepage": "https://github.com/saadkamal/opensky",
+  "homepage": "https://kitintellect.com",
   "bugs": {
-    "url": "https://github.com/saadkamal/opensky/issues"
+    "url": "https://github.com/GauravPatil-Codes/OpenKit/issues"
   },
   "engines": {
     "node": ">=22.13.0"

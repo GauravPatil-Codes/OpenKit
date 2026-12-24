@@ -117,7 +117,7 @@ function verifyResources(root, electronPlatformName, cpu, projectDir) {
     );
   if (electronPlatformName === "win32") {
     for (const file of [
-      join(root, "..", "Opensky.exe"),
+      join(root, "..", "VoiceKit.exe"),
       binding,
       join(root, "llama", "llama-server.exe"),
       ...require("../app/whisper")

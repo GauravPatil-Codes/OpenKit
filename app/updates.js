@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { translate } = require("./i18n");
-const repository = "saadkamal/opensky";
+const repository = "GauravPatil-Codes/OpenKit";
 const github = "https://github.com/" + repository + "/releases";
 const catalog =
   "https://api.github.com/repos/" + repository + "/releases?per_page=30";
@@ -52,7 +52,7 @@ function findUpdate(releases, current, platform, arch) {
       ],
     }[platform];
     if (!target) continue;
-    const prefix = "Opensky-" + version + "-";
+    const prefix = "VoiceKit-" + version + "-";
     const file = prefix + target[0];
     const manual =
       platform === "linux"
@@ -149,7 +149,7 @@ class Updates {
   // asks GitHub, nothing is sent.
   schedule(choice) {
     this.close();
-    this.enabled = choice === true && this.app.isPackaged;
+    this.enabled = false; // Pilot builds are distributed manually by KIT.
     if (this.updater) this.updater.autoInstallOnAppQuit = this.enabled;
     if (!this.enabled) return;
     this.launchTimer = setTimeout(() => this.check(false), 30000);
@@ -163,7 +163,7 @@ class Updates {
     clearInterval(this.timer);
   }
   shouldTell(choice) {
-    return typeof choice !== "boolean" && this.app.isPackaged;
+    return false;
   }
   // What the bar can mention when it has nothing else to say.
   propose(update) {
@@ -209,6 +209,10 @@ class Updates {
   // A daily check is quiet: it downloads the update and leaves an offer.
   // Someone who asks while that runs joins it instead of starting another.
   async check(manual = true) {
+    if (!this.enabled) {
+      if (manual) await this.confirm("VoiceKit", "Contact KIT Intellect for approved pilot builds.");
+      return;
+    }
     if (this.checking) {
       if (!manual || !this.quiet) return;
       this.quiet = false;

@@ -14,6 +14,8 @@ const {
   powerMonitor,
   shell,
 } = require("electron");
+app.setName("VoiceKit");
+if (process.platform === "win32") app.setAppUserModelId("com.kitintellect.voicekit");
 // The request must survive failed session detection. Exit before registering
 // provider handlers or loading saved auto-listen preferences on any fallback.
 const waylandOnly = process.env.OPENSKY_WAYLAND_LOCAL === "1";
@@ -1901,7 +1903,7 @@ function stop(message = "") {
   voice = busy = holding = false;
   visibility?.cancelFocus?.();
   visibility?.restore(false);
-  presence?.setToolTip("Opensky");
+  presence?.setToolTip("VoiceKit");
   globalShortcut.unregister("Escape");
   ui("reset");
   if (blocked) {
@@ -1952,7 +1954,7 @@ function finish(message, kind = "done") {
   guard.reset(numbers.active, { keepWarm: true });
   restPointer();
   visibility?.restore();
-  presence?.setToolTip(voice ? listeningTip() : "Opensky");
+  presence?.setToolTip(voice ? listeningTip() : "VoiceKit");
   disarm();
   voiceHandoff = undefined;
   placed = undefined;
@@ -2829,7 +2831,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       if (token !== epoch) return;
       const file = path.join(
         app.getPath("videos"),
-        "Opensky-" + Date.now() + ".webm",
+        "VoiceKit-" + Date.now() + ".webm",
       );
       await fs.promises.writeFile(file, Buffer.from(data));
       result = localOnly

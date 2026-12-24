@@ -696,21 +696,8 @@ const pages = {
   },
   updates() {
     return [
-      row("Opensky " + prefs.version, prefs.updateProgress, ""),
-      prefs.packaged &&
-        toggles(
-          tr(prefs.updatesItself ? "Update automatically" : "Check every day"),
-          "",
-          prefs.automaticUpdates,
-          attempt((on) => set("automaticUpdates", on)),
-        ),
-      two(
-        btn(
-          "sec",
-          tr("Check now"),
-          quietly(() => sky.invoke("checkUpdates")),
-        ),
-      ),
+      row("VoiceKit " + prefs.version, "KIT Intellect", ""),
+      tip("Pilot updates are provided by KIT Intellect. Automatic updates are off."),
     ];
   },
 };

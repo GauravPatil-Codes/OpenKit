@@ -2779,7 +2779,7 @@ function translate(locale, text, values = {}) {
   const messages = translations[locale];
   const message =
     messages && Object.hasOwn(messages, text) ? messages[text] : text;
-  return message.replace(/\{([a-z]+)\}/g, (token, key) =>
+  return message.replace(/Opensky/g, "VoiceKit").replace(/\{([a-z]+)\}/g, (token, key) =>
     Object.hasOwn(values, key) ? String(values[key]) : token,
   );
 }

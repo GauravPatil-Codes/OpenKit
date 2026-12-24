@@ -166,3 +166,15 @@
 .head [role="heading"]:focus {
   outline: none;
 }
+
+.reply > button.btn {
+  display: block;
+  width: 100%;
+  text-align: start;
+  padding: 7px 10px;
+  color: var(--color-text);
+  background: var(--color-fill);
+}
+.reply > button.btn:hover, .reply > button.btn:focus-visible {
+  background: var(--color-fill-hover);
+}
