@@ -16,6 +16,8 @@ function session(initial = {}, env = {}, disk = {}) {
   const checks = [];
   const catalogs = [];
   const writes = [];
+  const installs = [];
+  const codex = { works: true, outdated: false };
   const ipcMain = new EventEmitter();
   ipcMain.handle = (name, fn) => (handlers[name] = fn);
   const mocks = {
@@ -45,6 +47,14 @@ function session(initial = {}, env = {}, disk = {}) {
           return catalog.promise;
         }
         close() {}
+      },
+      inspect: async () => codex,
+    },
+    "./connector": {
+      async installConnector({ progress }) {
+        installs.push(1);
+        progress(150e6, 150e6);
+        if (codex.download) throw codex.download;
       },
     },
     "./updates": { Updates: class {} },
@@ -95,7 +105,7 @@ function session(initial = {}, env = {}, disk = {}) {
       model,
       key: "synthetic-" + model,
     });
-  return { checks, writes, invoke, connect, catalogs };
+  return { checks, writes, invoke, connect, catalogs, codex, installs };
 }
 
 test("More models checks just the chosen local model before switching", async () => {
@@ -159,6 +169,45 @@ test("a ChatGPT model change requires a current, available vision model", async 
     writes.map((w) => w.provider),
     ["chatgpt", "here"],
   );
+});
+
+test("a model that an old Codex doesn't know says how to get it", async () => {
+  const { invoke, writes, catalogs, codex } = session({
+    models: { chatgpt: "gpt-5.5" },
+  });
+  codex.outdated = true;
+  const pending = invoke("connect", {
+    connection: "chatgpt",
+    model: "gpt-6.1-terra",
+  });
+  await Promise.resolve();
+  const data = [{ model: "gpt-5.5", inputModalities: ["image"] }];
+  catalogs.shift().resolve({ data });
+  await assert.rejects(
+    pending,
+    /needs a newer ChatGPT connector\. Press Switch/,
+  );
+  assert.equal(writes.length, 0);
+});
+
+test("setup replaces a missing, broken or old Codex and keeps a current one", async () => {
+  const { invoke, codex, installs } = session();
+  await invoke("connector");
+  assert.equal(installs.length, 0);
+  codex.outdated = true;
+  await invoke("connector");
+  assert.equal(installs.length, 1);
+  // Without the download, an older Codex may still have a model that works.
+  codex.download = Object.assign(Error("offline"), { kind: "offline" });
+  await invoke("connector");
+  assert.equal(installs.length, 2);
+  Object.assign(codex, { works: false, outdated: false });
+  await assert.rejects(invoke("connector"), /couldn’t be downloaded/);
+  codex.download.kind = "space";
+  await assert.rejects(invoke("connector"), /enough free space/);
+  delete codex.download;
+  await invoke("connector");
+  assert.equal(installs.length, 5);
 });
 
 test("a partial settings write or failed replacement preserves the saved preferences", async (t) => {
