@@ -672,3 +672,12 @@ h1 {
 }
 .kit-brand { top: 44px; font-size: 26px; font-weight: 650; }
 .kit-credit { bottom: 45px; font-size: 14px; }
+#move{z-index:2;pointer-events:auto;height:43px;inset:0 48px 0 48px}
+.kit-head{display:flex;align-items:center;gap:13px;margin:6px 0;height:34px;padding:0 14px 0 8px;border-radius:10px;background:#f6fcff;color:#092346;box-shadow:0 2px 12px #00153130;pointer-events:none}
+.kit-head img{width:146px;height:23px;object-fit:contain}
+.kit-head b{font-size:15px;border-left:1px solid #c2d4df;padding-left:13px}
+.kit-head span{font-size:12px;color:#155379;font-weight:600}
+.kit-head small{font-size:12px;margin-left:auto;color:#155379}
+.kit-brand{font-size:34px;letter-spacing:-1px}.kit-credit{font-size:13px}
+#close{z-index:3}#scrim{background:linear-gradient(160deg,#081e41a0 0%,#002c5157 46%,#061c36da 100%)}
+.bright #scrim{opacity:0}.foot .btn.pri{background:#bff4ff;color:#052849}

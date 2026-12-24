@@ -427,6 +427,14 @@ $("command").onsubmit = async (e) => {
   e.preventDefault();
   if (input.value.trim()) {
     if (!lesson && !practice) {
+      const target = input.value.trim().toLowerCase();
+      if (target === "/ceos" || target === "/team") {
+        input.value = "";
+        closeSheet();
+        refresh();
+        await sky.invoke("openLink", target === "/team" ? "https://ceos.kitintellect.com/chat" : "https://ceos.kitintellect.com/copilot#voicekit").catch(fail);
+        return;
+      }
       const draft = kitDraft(input.value);
       if (draft) {
         if (voice || busy || mode !== "idle") return;
@@ -440,6 +448,9 @@ $("command").onsubmit = async (e) => {
         } else {
           input.value = "";
           const menu = reply("**VoiceKit  /  KIT Intellect**\nChoose a template and add your notes. Preview locally before submitting.");
+          for (const [title,url] of [["KIT CEOs  ·  Hermes","https://ceos.kitintellect.com/copilot#voicekit"],["KIT CEOs  ·  Teams Chat","https://ceos.kitintellect.com/chat"]]) {
+            menu.append(h("button.btn.sm", {type:"button", onclick:()=>sky.invoke("openLink",url).catch(fail)},title));
+          }
           for (const [key, [title]] of Object.entries(kitRecipes)) {
             menu.append(h("button.btn.sm", { type: "button", onclick: () => {
               input.value = "/" + key + " ";
@@ -592,8 +603,8 @@ function capture() {
         // The source can fail even when Windows already allows sharing.
         throw Error(
           prefs?.platform === "win32" && cause?.name === "NotReadableError"
-            ? "Opensky couldn’t see the screen. Check screen capture in Windows Settings."
-            : "Opensky couldn’t see the screen.",
+            ? "VoiceKit couldn’t see the screen. Check screen capture in Windows Settings."
+            : "VoiceKit couldn’t see the screen.",
           { cause },
         );
       });

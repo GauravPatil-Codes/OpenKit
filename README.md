@@ -4,6 +4,10 @@ A proud product of KIT Intellect Consulting Services · [kitintellect.com](https
 
 OpenKit is the development repository for the VoiceKit Windows pilot, based on [Opensky](https://github.com/saadkamal/opensky) 0.9.12 under the [MIT licence](LICENSE). Copyright 2026 Saad Kamal and Opensky contributors.
 
+## KIT CEOs
+
+Use `/ceos` for Hermes or `/team` for Teams Chat. VoiceKit opens the portal in the default browser. No credentials, drafts or screen content are passed in the link. Sign in through your normal employee account. The in-portal template panel is a separate KIT CEOs change.
+
 ## Working with VoiceKit
 
 Open the bar with Ctrl+Space. Type `/kit` for the local template menu. Try `/minutes Review Friday. Riya owns testing.` Press Enter to preview, edit the prompt and press Enter again to submit it to your configured AI. Templates also cover /followup, /status, /tender, /marathi, /hindi, /qa and /handover.

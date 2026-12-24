@@ -1,7 +1,7 @@
 {
-  "name": "opensky",
+  "name": "voicekit",
   "productName": "VoiceKit",
-  "version": "0.9.12",
+  "version": "0.9.13",
   "private": true,
   "description": "VoiceKit • KIT Intellect desktop assistant",
   "author": "KIT Intellect Consultant Services India Pvt. Ltd.",

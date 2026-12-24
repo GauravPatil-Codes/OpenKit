@@ -104,7 +104,8 @@ class Setup {
       fullscreenable: false,
       hasShadow: mac,
       show: false,
-      title: "Opensky",
+      title: "VoiceKit",
+        icon: path.join(__dirname, "../assets/icon.png"),
       webPreferences: {
         preload: path.join(__dirname, "setup-preload.js"),
         sandbox: true,
@@ -246,7 +247,7 @@ class Setup {
     this.stopListening();
   }
 
-  /* Dragging Opensky into a list in System Settings. macOS decides. Opensky
+  /* Dragging VoiceKit into a list in System Settings. macOS decides. VoiceKit
      only watches whether the permission changed. */
   bundle() {
     const program = app.getPath("exe");
