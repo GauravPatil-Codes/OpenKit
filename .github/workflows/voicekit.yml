@@ -1,0 +1,49 @@
+name: VoiceKit Windows pilot
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/voicekit.yml'
+      - 'app/**'
+      - 'assets/**'
+      - 'package.json'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: node --test test/voicekit.test.js
+      - run: npm run voicekit:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Verify Windows outputs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Get-Item 'dist/VoiceKit-*-win-x64-Setup.exe'
+          $portable = Get-Item 'dist/VoiceKit-*-win-x64.zip'
+          if (!$setup -or !$portable) { throw 'Missing package' }
+          Get-Item 'dist/win-unpacked/VoiceKit.exe'
+          Get-FileHash -Path $setup.FullName,$portable.FullName | ForEach-Object {
+            "$($_.Hash)  $(Split-Path $_.Path -Leaf)"
+          } | Set-Content -Encoding ascii dist/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoiceKit-Windows-x64-unsigned
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            dist/VoiceKit-*-win-x64-Setup.exe
+            dist/VoiceKit-*-win-x64.zip
+            dist/SHA256SUMS
