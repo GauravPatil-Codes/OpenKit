@@ -583,6 +583,8 @@ On X11, Opensky temporarily clears held modifiers when sending clicks, scrolling
 
 To type a character that isn’t on your keyboard on X11, such as “ or 😀, Opensky gives it one of the unused keys of your keyboard layout for as long as the text takes, and takes the key back a second later. The other keys stay as they are.
 
+On a Mac, a short text arrives one character at a time, but a space comes together with the character before it. macOS turns two quick spaces into a full stop, and sometimes did that with a single one.
+
 On X11, Opensky checks the window receiving your keys before each character and after the last one. If focus changes, the rest of the text stops. A following key such as Tab stays tied to the same window while Opensky waits for the text to appear. A character already on its way can still reach another window. Longer passages take more time.
 
 On Hyprland, the bar comes back after a capture without taking the keyboard, moving the mouse or fading in and out. Passing over it with the mouse doesn’t select it, so click it to type there. If Hyprland gives it the keyboard anyway, Opensky returns it to the same window, waits until the bar has let go and checks that window before continuing. That isn’t a takeover, but a click on the bar is. A failed handoff pauses the affected request. Before typing each character, Opensky checks that the same native Wayland window still has focus. XWayland can turn words into unrelated characters, so Opensky pauses before typing in those windows. Only a focused XWayland window can use the approval keyboard shortcut on Hyprland.
