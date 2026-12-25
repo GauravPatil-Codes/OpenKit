@@ -83,6 +83,7 @@ const {
   credentials,
   readKey,
   saveConfig,
+  forgetKey,
   codexModels,
   liveModels,
   slots,
@@ -1172,9 +1173,8 @@ handle("forgetKey", () => {
   const slot = slots[provider()];
   if (!slot) return settings();
   connectionRequest++;
-  const next = { ...config };
+  const next = forgetKey(config, slot);
   if (next.autoListen) delete next.autoListen;
-  delete next[slot];
   write(next);
   stop();
   refreshSettings();

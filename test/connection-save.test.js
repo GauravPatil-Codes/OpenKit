@@ -329,6 +329,30 @@ test("Switch AI can check an inactive OpenRouter environment key without exposin
   assert.equal(row(), undefined);
 });
 
+test("an entered key is checked and used although Windows has one too", async () => {
+  const env = { DEEPSEEK_API_KEY: "sk-from-windows" };
+  const { checks, writes, invoke } = session({}, env);
+  const enter = (key) =>
+    invoke("connect", { connection: "deepseek", model: "deepseek-flash", key });
+  const refused = enter("sk-mistyped");
+  assert.equal(checks[0].args[2], "sk-mistyped");
+  checks[0].reject(Error("Refused"));
+  await assert.rejects(refused, /Refused/);
+  assert.deepEqual(writes, []);
+
+  const accepted = enter("sk-entered");
+  assert.equal(checks[1].args[2], "sk-entered");
+  checks[1].resolve();
+  await accepted;
+  assert.equal(writes[0].provider, "deepseek");
+  const saved = Buffer.from(writes[0].deepseekSecret, "base64").toString();
+  assert.equal(saved, "sk-entered");
+  assert.ok(!JSON.stringify(writes).includes(env.DEEPSEEK_API_KEY));
+  invoke("forgetKey");
+  assert.equal(writes[1].deepseekSecret, undefined);
+  assert.equal(writes[1].enteredKeys, undefined);
+});
+
 test("an earlier check cannot undo a newer model, key or setup progress", async () => {
   const { checks, writes, invoke, connect } = session();
   const first = connect("first");
