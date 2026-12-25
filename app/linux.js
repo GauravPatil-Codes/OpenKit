@@ -4,6 +4,7 @@ const { homedir } = require("node:os");
 const { gnome, isGnomeWayland } = require("./gnome");
 const { normalizeShortcut } = require("./commands");
 const { waylandCommands, scrollSteps } = require("./wayland");
+const { spareKeys } = require("./x11-keys");
 
 function run(file, args, stdin, signal) {
   signal?.throwIfAborted();
@@ -90,29 +91,65 @@ const apps = {
   calculator: ["gnome-calculator"],
   calendar: ["gnome-calendar"],
   notes: ["obsidian"],
-  chrome: ["chromium"],
+  // Alternatives for the same app, in order. Its package decides the name.
+  chrome: [
+    ["google-chrome-stable"],
+    ["google-chrome"],
+    ["chromium-browser"],
+    ["chromium"],
+  ],
   music: ["spotify"],
   spotify: ["spotify"],
   slack: ["slack"],
+  discord: ["discord"],
   camera: ["snapshot"],
   settings: ["omarchy-menu"],
   textedit: ["gnome-text-editor"],
   notepad: ["gnome-text-editor"],
 };
 const gnomeApps = { ...apps, settings: ["gnome-control-center"] };
-function launch(name, list = apps) {
-  if (!Object.hasOwn(list, name)) throw Error("Unknown Linux application");
-  const [bin, ...args] = list[name];
+const desktopSettings = {
+  KDE: "systemsettings",
+  "X-Cinnamon": "cinnamon-settings",
+  XFCE: "xfce4-settings-manager",
+  MATE: "mate-control-center",
+};
+// omarchy-menu only exists on Omarchy. Other desktops have their own settings.
+function desktopApps(env) {
+  if (env.HYPRLAND_INSTANCE_SIGNATURE) return apps;
+  const desktop = (env.XDG_CURRENT_DESKTOP || "")
+    .split(":")
+    .find((name) => Object.hasOwn(desktopSettings, name));
+  return desktop
+    ? { ...apps, settings: [desktopSettings[desktop]] }
+    : gnomeApps;
+}
+function start([bin, ...args]) {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { stdio: "ignore", detached: true });
-    child.once("error", () =>
-      reject(Error("Could not open " + bin + ". Is it installed?")),
+    child.once("error", (cause) =>
+      reject(Error("Could not open " + bin + ". Is it installed?", { cause })),
     );
     child.once("spawn", () => {
       child.unref();
       resolve();
     });
   });
+}
+async function launch(name, list = apps) {
+  if (!Object.hasOwn(list, name)) throw Error("Unknown Linux application");
+  const command = list[name];
+  const choices = Array.isArray(command[0]) ? command : [command];
+  for (const [i, choice] of choices.entries()) {
+    try {
+      return await start(choice);
+    } catch (error) {
+      // Only a missing program leads to the next name. Never start a second
+      // one after a program that exists has failed.
+      if (error.cause?.code !== "ENOENT" || i === choices.length - 1)
+        throw error;
+    }
+  }
 }
 // Hyprland gives every new window the keyboard, fades windows out and lets the
 // mouse pick the one that gets the keys. The bar comes back during a request,
@@ -149,7 +186,7 @@ if at and now and at.x >= now.at.x and at.y >= now.at.y
   hl.dispatch(hl.dsp.cursor.move({ x = at.x, y = at.y }))
 end`;
 
-function linux(env = process.env, exec = run) {
+function linux(env = process.env, exec = run, keys = spareKeys({ env })) {
   if (isGnomeWayland(env)) {
     const driver = gnome();
     return {
@@ -306,7 +343,7 @@ function linux(env = process.env, exec = run) {
     hypr,
     x11,
     wayland: waylandCommands(env, exec),
-    launch,
+    launch: (name) => launch(name, desktopApps(env)),
     typing: () => false,
     keyboardTarget: hypr
       ? async (signal) => target(await hyprWindow(signal))
@@ -376,11 +413,15 @@ function linux(env = process.env, exec = run) {
         for (let i = 0; i < count; i++)
           await exec("wlrctl", ["pointer", "click", button]);
       } else
+        // xdotool also waits after the last click, 100 ms unless told otherwise.
+        // A key the person presses meanwhile looks as if it came before the
+        // click, and the text that follows would go wherever that key led.
         await exec("xdotool", [
           "click",
           "--clearmodifiers",
           "--repeat",
           String(count),
+          ...(count === 1 ? ["--delay", "12"] : []),
           button === "right" ? "3" : "1",
         ]);
     },
@@ -432,6 +473,8 @@ function linux(env = process.env, exec = run) {
         throw error;
       }
     },
+    // Characters that aren't on the keyboard get their keys in one go.
+    ...(x11 && { letters: (text) => keys(text) }),
     async type(text, signal, expected, check) {
       supported();
       signal?.throwIfAborted();
@@ -455,14 +498,16 @@ function linux(env = process.env, exec = run) {
         signal?.throwIfAborted();
         await exec("wtype", ["-"], text, signal);
       } else {
-        // xdotool temporarily maps characters outside the keyboard layout.
-        // Give the receiving app time to read the key before it is unmapped.
-        await exec(
-          "xdotool",
-          ["type", "--clearmodifiers", "--delay", "12", "--file", "-"],
-          text,
-          signal,
-        );
+        await keys(text, async (waited) => {
+          if (waited) await check?.();
+          signal?.throwIfAborted();
+          await exec(
+            "xdotool",
+            ["type", "--clearmodifiers", "--delay", "12", "--file", "-"],
+            text,
+            signal,
+          );
+        });
       }
     },
   };

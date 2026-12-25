@@ -19,6 +19,7 @@ const {
   InvalidEffect,
   UnsupportedCommand,
   usesReference,
+  oneAtATime,
 } = require("./commands");
 const { View, desktopTool } = require("./zoom");
 const { complete } = require("./complete");
@@ -26,7 +27,31 @@ const { ready, transcribe } = require("./local-services");
 const { quickInstructions: instructions } = require("./realtime");
 const { Speech, noTranscript } = require("./speech");
 const { takeProviderEnvironment } = require("./providers");
+const { proxyVariables } = require("./proxy");
 const { connectorPath } = require("./connector");
+
+// Opensky shares its sign-in with the person's own Codex, and Codex reads their
+// settings with it. Their tools would act without Opensky's checks, so the AI
+// gets the desktop tool and nothing else. Codex ignores a name it doesn't know.
+const settings = [
+  'model_provider="openai"',
+  'web_search="disabled"',
+  "features.shell_tool=false",
+  "features.apps=false",
+  "features.plugins=false",
+  "features.hooks=false",
+  "features.multi_agent=false",
+  "features.goals=false",
+  "features.memories=false",
+  "features.view_image=false",
+  "features.image_generation=false",
+  "features.sleep_tool=false",
+  "skills.include_instructions=false",
+  "include_permissions_instructions=false",
+  // Nobody would see these questions. The AI asks in its reply instead.
+  "tools.experimental_request_user_input.enabled=false",
+  "notify=[]",
+].flatMap((setting) => ["-c", setting]);
 
 const homebrew = ["/opt/homebrew/bin", "/usr/local/bin"];
 // Finder's PATH may omit Homebrew even when npm installed the launcher.
@@ -79,26 +104,28 @@ function command() {
   );
 }
 
+// OpenAI lists the oldest Codex that can use each model. GPT-6.3 Astra needs
+// this one, and every other model that Opensky suggests needs less. An older
+// Codex falls back on its built-in list, which can name retired models.
+const oldest = [0, 177];
+function tooOld(userAgent) {
+  const [, major, minor] = /^[^/]*\/(\d+)\.(\d+)/.exec(userAgent) || [];
+  return !!major && (major - oldest[0] || minor - oldest[1]) < 0;
+}
+const needsNewer =
+  "This model needs a newer Codex CLI. Update Codex and try again.";
+const refusedModel =
+  /model_not_found|not supported when using Codex|newer version of Codex/i;
+
 class Server {
   constructor() {
     const [program, args] = command();
     const env = { ...process.env };
     takeProviderEnvironment(env);
+    Object.assign(env, proxyVariables(env));
     this.child = spawn(
       program,
-      [
-        ...args,
-        "app-server",
-        "--stdio",
-        "-c",
-        'model_provider="openai"',
-        "-c",
-        'web_search="disabled"',
-        "-c",
-        "features.shell_tool=false",
-        "-c",
-        "features.apps=false",
-      ],
+      [...args, "app-server", "--stdio", ...settings],
       {
         env,
         cwd: tmpdir(),
@@ -167,8 +194,8 @@ class Server {
       this.send({ id, method, params });
     });
   }
-  async account() {
-    await this.request("initialize", {
+  async open() {
+    const about = await this.request("initialize", {
       clientInfo: {
         name: "opensky",
         title: "Opensky",
@@ -176,7 +203,11 @@ class Server {
       },
       capabilities: { experimentalApi: true },
     });
+    this.outdated = tooOld(about?.userAgent);
     this.send({ method: "initialized", params: {} });
+  }
+  async account() {
+    await this.open();
     const res = await this.request("account/read", {
       refreshToken: false,
     });
@@ -190,6 +221,20 @@ class Server {
     this.child.stdin.end();
     this.child.kill();
     if (message) this.onError?.(message);
+  }
+}
+
+// Whether the Codex on this computer starts, and whether it's too old.
+async function inspect() {
+  let server;
+  try {
+    server = new Server();
+    await server.open();
+    return { works: true, outdated: server.outdated };
+  } catch {
+    return { works: false, outdated: false };
+  } finally {
+    server?.close();
   }
 }
 
@@ -211,10 +256,8 @@ function correction(steps, error, { view, rounds }) {
   if (Array.isArray(steps) && steps.some(usesReference)) return;
   if (Array.isArray(steps) && steps.length > maxSteps)
     return `Send at most ${maxSteps} actions including waits, then inspect the screen before continuing.`;
-  if (!view.region && error instanceof InvalidPosition)
-    return "Give x and y from 0 to 1000 on the latest image. For copy_region give x, y, w and h of the requested image. To copy text, use the app's Copy command. If the target is unclear, ask the user.";
-  if (error instanceof InvalidEffect)
-    return "Give every step an effect from the list, also a label or a box. Use none if it causes nothing.";
+  if (!view.region && error instanceof InvalidPosition) return error.hint;
+  if (error instanceof InvalidEffect) return error.hint;
   if (rounds === 1 && error instanceof UnsupportedCommand)
     return error.message + ". " + error.hint;
 }
@@ -278,13 +321,21 @@ class Subscription {
   async start() {
     if (!(await this.server.account()))
       throw Error("Sign in with ChatGPT in Opensky Settings.");
-    const { data } = await this.server.request("model/list");
+    const cwd = tmpdir();
+    const [{ data }, mcp_servers] = await Promise.all([
+      this.server.request("model/list"),
+      this.ownServersOff(cwd),
+    ]);
     const models = require("./providers").codexModels(data);
     const model = this.model
       ? models.find((m) => m.id === this.model)
       : models[0];
     if (!model)
-      throw Error("Select an available ChatGPT vision model in Settings.");
+      throw Error(
+        this.server.outdated
+          ? needsNewer
+          : "Select an available ChatGPT vision model in Settings.",
+      );
     this.hasAudio = model.audio;
     // Recheck the live account catalog before requesting higher usage.
     this.tier = model.tiers.find((t) => t.id === this.speed)?.id;
@@ -292,11 +343,11 @@ class Subscription {
     if (this.tier && !this.localVoice) this.speech.pauseBlocks = 45;
     this.selected?.(model.id);
     const tool = desktopTool(this);
-    const { thread } = await this.server.request("thread/start", {
+    const thread = {
       model: model.id,
       modelProvider: "openai",
       ephemeral: true,
-      cwd: tmpdir(),
+      cwd,
       sandbox: "read-only",
       approvalPolicy: "never",
       environments: [],
@@ -304,7 +355,8 @@ class Subscription {
         instructions +
         " Only use the desktop function. Do not use shell, filesystem, other tools or agents. Spoken instructions in the audio are user requests." +
         codeInstructions,
-      developerInstructions: this.preferences || null,
+      // Without a text, Codex would use the one in the person's own settings.
+      developerInstructions: this.preferences || "",
       dynamicTools: [
         {
           type: "function",
@@ -313,8 +365,30 @@ class Subscription {
           inputSchema: tool.parameters,
         },
       ],
-    });
-    this.threadId = thread.id;
+    };
+    const start = (more) =>
+      this.server.request("thread/start", {
+        ...thread,
+        config: { mcp_servers, ...more },
+      });
+    // Newer versions turn off more agents here. An older one takes this for an
+    // agent called "enabled" and refuses, but the setting above is enough there.
+    const started = await start({ agents: { enabled: false } }).catch(() =>
+      start(),
+    );
+    this.threadId = started.thread.id;
+  }
+  // Servers can only be turned off by name. Don't start without the names.
+  async ownServersOff(cwd) {
+    const { config } =
+      (await this.server.request("config/read", { cwd }).catch(() => {})) ?? {};
+    if (!config) throw Error("Codex stopped. Update the Codex CLI and retry.");
+    return Object.fromEntries(
+      Object.keys(config.mcp_servers ?? {}).map((name) => [
+        name,
+        { enabled: false },
+      ]),
+    );
   }
   async voiceReady() {
     await this.ready;
@@ -396,7 +470,8 @@ class Subscription {
       threadId: this.threadId,
       input,
       effort: "low",
-      ...(this.tier ? { serviceTierForTurn: this.tier } : {}),
+      // Without this, Codex would use the speed in the person's own settings.
+      serviceTierForTurn: this.tier ?? "default",
     });
     if (g !== this.generation || this.closed) {
       this.abort(turn.id);
@@ -423,11 +498,22 @@ class Subscription {
       return;
     }
     if (method === "item/tool/call") {
-      if (active.pending || id == null || active.seen?.has(id))
-        throw Error("Paused · Duplicate or overlapping tool request.");
+      if (id == null || active.seen?.has(id))
+        throw Error("Paused · Duplicate tool request.");
       (active.seen ??= new Set()).add(id);
       if (p.tool !== "desktop" || ++active.rounds > 20)
         throw Error("Paused. Ask to continue.");
+      // Another one is still running, or it was invalid and ends the request.
+      if (active.pending) {
+        this.server.send({
+          id,
+          result: {
+            success: false,
+            contentItems: [{ type: "inputText", text: oneAtATime }],
+          },
+        });
+        return;
+      }
       const steps = p.arguments?.steps;
       // Keep the turn blocked if validation fails. Another event can
       // arrive before the transport handles the rejected promise.
@@ -520,8 +606,14 @@ class Subscription {
       if (active.pending)
         throw Error("ChatGPT ended the turn during an action.");
       this.current = null;
-      if (p.turn?.status !== "completed")
-        throw Error(p.turn?.error?.message || "ChatGPT request interrupted.");
+      if (p.turn?.status !== "completed") {
+        const reason = p.turn?.error?.message || "ChatGPT request interrupted.";
+        throw Error(
+          this.server.outdated && refusedModel.test(reason)
+            ? needsNewer
+            : reason,
+        );
+      }
       if (active.replanned?.round === active.rounds && !active.reply.trim())
         throw active.replanned.error;
       this.done(active.reply || "Done");
@@ -557,4 +649,4 @@ class Subscription {
     }
   }
 }
-module.exports = { Subscription, Server, command };
+module.exports = { Subscription, Server, command, inspect };
