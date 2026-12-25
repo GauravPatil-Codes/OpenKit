@@ -193,8 +193,8 @@ Az Opensky ingyenes. A beépített parancsok és helyi modellek után nincs API-
 | OpenAI · GPT-Realtime-2.1 | $1.33 | $6.63 | $10.61 |
 | Vercel AI Gateway · Gemini 4 Neon Fast | $0.92 | $4.58 | $7.34 |
 | OpenRouter · Gemini 4 Neon | $0.55 | $2.76 | $4.41 |
-| Gemini Live · 10 perc osztás óránként | $0.95 | $4.77 | $7.62 |
-| Gemini Live · 60 perc megosztás óránként | $5.02 | $25.08 | $40.12 |
+| Gemini Live · 10 perc osztás óránként | $1.03 | $5.14 | $8.23 |
+| Gemini Live · 60 perc megosztás óránként | $5.09 | $25.45 | $40.73 |
 
 A Gemini Live mindkét sora ugyanazzal a 30 paranccsal számol. A költség attól függ, mennyi ideig osztod meg a mikrofont és a képernyőt a parancsok között. [Árak és feltételezések](../costs.md)
 

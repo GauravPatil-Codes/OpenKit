@@ -279,8 +279,8 @@ For paid APIs, I assumed 30 six-second voice commands per hour, one action and a
 | Vercel AI Gateway · Gemini 4 Neon Fast   |  $0.92 |   $4.58 |   $7.34 |
 | DeepSeek · V4.1 Flash, off-peak          |  $0.02 |   $0.12 |   $0.20 |
 | OpenRouter · Gemini 4 Neon               |  $0.55 |   $2.76 |   $4.41 |
-| Gemini Live · 10 min of sharing per hour |  $0.95 |   $4.77 |   $7.62 |
-| Gemini Live · 60 min of sharing per hour |  $5.02 |  $25.08 |  $40.12 |
+| Gemini Live · 10 min of sharing per hour |  $1.03 |   $5.14 |   $8.23 |
+| Gemini Live · 60 min of sharing per hour |  $5.09 |  $25.45 |  $40.73 |
 
 Both Gemini Live estimates cover the same 30 commands. The difference is how long you leave sharing on between requests. DeepSeek charges double during peak hours (01:00–04:00 and 06:00–10:00 UTC on weekdays, except Chinese public holidays). [See the rates and adjust the estimate for your own use](docs/costs.md). All amounts are in USD.
 

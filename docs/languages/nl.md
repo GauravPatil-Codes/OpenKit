@@ -193,8 +193,8 @@ Opensky is gratis. Ingebouwde opdrachten en lokale modellen hebben geen API-kost
 | OpenAI · GPT-Realtime-2.1 | $1.33 | $6.63 | $10.61 |
 | Vercel AI Gateway · Gemini 4 Neon Fast | $0.92 | $4.58 | $7.34 |
 | OpenRouter · Gemini 4 Neon | $0.55 | $2.76 | $4.41 |
-| Gemini Live · 10 minuten delen per uur | $0.95 | $4.77 | $7.62 |
-| Gemini Live · 60 minuten delen per uur | $5.02 | $25.08 | $40.12 |
+| Gemini Live · 10 minuten delen per uur | $1.03 | $5.14 | $8.23 |
+| Gemini Live · 60 minuten delen per uur | $5.09 | $25.45 | $40.73 |
 
 De twee rijen voor Gemini Live gaan uit van dezelfde 30 opdrachten. De kosten hangen af van hoe lang je microfoon en scherm tussen opdrachten blijft delen. [Prijzen en aannames](../costs.md)
 

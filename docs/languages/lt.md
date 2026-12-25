@@ -193,8 +193,8 @@ Kitame bandyme įkeltas „MiniCPM Live“ visus šešis kartus atpažino naują
 | OpenAI · GPT-Realtime-2.1 | $1.33 | $6.63 | $10.61 |
 | Vercel AI Gateway · Gemini 4 Neon Fast | $0.92 | $4.58 | $7.34 |
 | OpenRouter · Gemini 4 Neon | $0.55 | $2.76 | $4.41 |
-| Gemini Live · 10 minučių pasidalijimo per valandą | $0.95 | $4.77 | $7.62 |
-| Gemini Live · 60 minučių pasidalijimo per valandą | $5.02 | $25.08 | $40.12 |
+| Gemini Live · 10 minučių pasidalijimo per valandą | $1.03 | $5.14 | $8.23 |
+| Gemini Live · 60 minučių pasidalijimo per valandą | $5.09 | $25.45 | $40.73 |
 
 Abiejose „Gemini Live“ eilutėse skaičiuojamos tos pačios 30 komandų. Kaina priklauso nuo to, kiek laiko tarp komandų lieka įjungtas mikrofono ir ekrano bendrinimas. [Kainos ir prielaidos](../costs.md)
 
