@@ -1018,29 +1018,30 @@ handle("setup", async (action, value) => {
     return show();
   }
 });
-// ChatGPT's own sign-in program. People who already have one keep it.
+// ChatGPT's own sign-in program. People who already have one keep it, and
+// Opensky uses its own copy instead if theirs doesn't start or is too old.
 handle("connector", async () => {
-  try {
-    return void codex.command();
-  } catch {
-    let last = 0;
-    await installConnector({
-      progress: (done, total) => {
-        if (done < total && Date.now() - last < 150) return;
-        last = Date.now();
-        setup.send("connector", { done, total });
-      },
-    }).catch((error) => {
-      throw Error(
-        {
-          space: "There isn’t enough free space for the ChatGPT connector.",
-          changed:
-            "The ChatGPT connector didn’t arrive intact, so Opensky threw it away. Try again.",
-        }[error.kind] ||
-          "The ChatGPT connector couldn’t be downloaded. Check your internet connection.",
-      );
-    });
-  }
+  const { works, outdated } = await codex.inspect();
+  if (works && !outdated) return;
+  let last = 0;
+  await installConnector({
+    progress: (done, total) => {
+      if (done < total && Date.now() - last < 150) return;
+      last = Date.now();
+      setup.send("connector", { done, total });
+    },
+  }).catch((error) => {
+    // An older Codex can still have a model that works.
+    if (works) return;
+    throw Error(
+      {
+        space: "There isn’t enough free space for the ChatGPT connector.",
+        changed:
+          "The ChatGPT connector didn’t arrive intact, so Opensky threw it away. Try again.",
+      }[error.kind] ||
+        "The ChatGPT connector couldn’t be downloaded. Check your internet connection.",
+    );
+  });
 });
 handle("onDevice", async (action) => {
   if (action === "download") onDevice.download();
@@ -1111,7 +1112,11 @@ handle("connect", async (choice) => {
       if (checkModel) {
         const available = await account(false);
         if (!available.some((m) => m.id === model))
-          throw Error("Select an available ChatGPT vision model in Settings.");
+          throw Error(
+            (await codex.inspect()).outdated
+              ? "This model needs a newer ChatGPT connector. Press Switch, then ChatGPT, and Opensky adds it."
+              : "Select an available ChatGPT vision model in Settings.",
+          );
       } else if (checkLocal) {
         const { models } = await inspectServer(
           next.customBaseUrl,
