@@ -188,8 +188,8 @@ Opensky 免费。内置指令和本地模型没有 API 费用，ChatGPT 使用 C
 | Vercel AI Gateway · Gemini 4 Neon Fast | $0.92 | $4.58 | $7.34 |
 | DeepSeek · V4.1 Flash（非高峰） | $0.02 | $0.12 | $0.20 |
 | OpenRouter · Gemini 4 Neon | $0.55 | $2.76 | $4.41 |
-| Gemini Live · 10 min / h | $0.95 | $4.77 | $7.62 |
-| Gemini Live · 60 min / h | $5.02 | $25.08 | $40.12 |
+| Gemini Live · 10 min / h | $1.03 | $5.14 | $8.23 |
+| Gemini Live · 60 min / h | $5.09 | $25.45 | $40.73 |
 
 DeepSeek 的估算采用非高峰费率。周一至周五（中国法定节假日除外）09:00–12:00 和 14:00–18:00（UTC+8）为高峰时段，费率是非高峰时段的两倍。TrustedRouter 的费用取决于[所选模型](https://trustedrouter.com/models)。
 

@@ -193,8 +193,8 @@ Opensky je bezplatný. Vstavané príkazy a lokálne modely nemajú poplatky za 
 | OpenAI · GPT-Realtime-2.1 | $1.33 | $6.63 | $10.61 |
 | Vercel AI Gateway · Gemini 4 Neon Fast | $0.92 | $4.58 | $7.34 |
 | OpenRouter · Gemini 4 Neon | $0.55 | $2.76 | $4.41 |
-| Gemini Live · 10 minút zdieľania na hodinu | $0.95 | $4.77 | $7.62 |
-| Gemini Live · 60 minút zdieľania na hodinu | $5.02 | $25.08 | $40.12 |
+| Gemini Live · 10 minút zdieľania na hodinu | $1.03 | $5.14 | $8.23 |
+| Gemini Live · 60 minút zdieľania na hodinu | $5.09 | $25.45 | $40.73 |
 
 Oba riadky pre Gemini Live počítajú s rovnakými 30 príkazmi. Cena závisí od toho, ako dlho medzi príkazmi zostáva zapnuté zdieľanie mikrofónu a obrazovky. [Ceny a predpoklady](../costs.md)
 
