@@ -6,7 +6,15 @@ Until 31 December 2026, we’re focusing on fixing bugs instead of adding new fe
 
 The [latest release](https://github.com/saadkamal/opensky/releases/latest) tells you what you can download. A change merged into `main` can still be waiting for a release. [Join the discussion about priorities](https://github.com/saadkamal/opensky/discussions/296) or read the [original roadmap conversation](https://github.com/saadkamal/opensky/issues/144).
 
-## Now · 0.9.12 and reliability
+## Now · 0.9.16 and reliability
+
+[Opensky 0.9.16](https://github.com/saadkamal/opensky/releases/tag/v0.9.16) shows Gemini Live a clear picture after every step, so it hits small buttons on the second and third click too. When Google loses an answer, Opensky asks again instead of saying “Done”. On Macs, a space you ask for no longer turns into a full stop.
+
+[Opensky 0.9.15](https://github.com/saadkamal/opensky/releases/tag/v0.9.15) types every character on Linux, also those that aren’t on your keyboard, and ChatGPT works even if the Codex on your computer is too old for it. On Windows, you can now keep Opensky to one window, and your AI can pick entries in Settings by name. A key you enter is used even if another one is set on the computer.
+
+[Opensky 0.9.14](https://github.com/saadkamal/opensky/releases/tag/v0.9.14) sends Google a sharper picture while you talk to Gemini Live, so a spoken request hits a small button more often.
+
+[Opensky 0.9.13](https://github.com/saadkamal/opensky/releases/tag/v0.9.13) finishes more requests. ChatGPT and other AIs can plan several steps at once, correct a wrong app name, and no longer repeat the same step over and over. If you use Codex yourself, your own Codex tools and speed setting stay out of Opensky. Clicks arrive on GNOME, short requests are understood in the right language, and Opensky connects on networks that need a proxy. On Windows PCs with an ARM processor, speech and the private AI are two to three times faster.
 
 [Opensky 0.9.12](https://github.com/saadkamal/opensky/releases/tag/v0.9.12) scrolls again on Macs with Apple silicon, and asks “Did that work?” far less often after a scroll, a click or typing. On Windows, one scroll no longer goes twice as far, line breaks arrive in browsers, and apps recognize shortcuts and Return. Downloads and connections work on slow or dropping internet connections and behind antivirus programs that check secure connections.
 

@@ -1,12 +1,18 @@
-const WebSocket = require("ws");
 const { isDeepStrictEqual } = require("node:util");
 const { setTimeout: delay } = require("node:timers/promises");
-const { validate, local, modelTool, modelSteps } = require("./commands");
+const {
+  validate,
+  local,
+  modelTool,
+  modelSteps,
+  oneAtATime,
+} = require("./commands");
 const { matchLabel, readWords } = require("./pointing");
 const { isLoud } = require("./speech");
-const { google, router } = require("./gemini-wire");
+const { google, router, nextStep, spokenAgain } = require("./gemini-wire");
 const { liveModels } = require("./providers");
 const { googleLocationError } = require("./trouble");
+const { ProxiedSocket } = require("./proxy");
 
 const jpeg = "data:image/jpeg;base64,";
 const frameInterval = 1000;
@@ -120,7 +126,7 @@ class ScreenStream {
 }
 
 class Gemini {
-  constructor(key, callbacks, Socket = WebSocket) {
+  constructor(key, callbacks, Socket = ProxiedSocket) {
     Object.assign(this, callbacks);
     this.Socket = Socket;
     this.direct = this.provider === "gemini";
@@ -315,6 +321,7 @@ class Gemini {
     this.turn?.controller.abort();
     const turn = (this.turn = {
       rounds: 0,
+      again: 0,
       reply: "",
       controller: new AbortController(),
     });
@@ -361,6 +368,7 @@ class Gemini {
     turn.invoke = this.bind?.(frame);
     turn.observed = true;
     turn.preparing = false;
+    turn.asked = text;
     for (const message of this.wire.text(
       hint ? hint + "\n" + text : text,
       data,
@@ -413,6 +421,13 @@ class Gemini {
     }
     if (e.cost != null) this.cost?.(e.cost);
     if (e.started) this.speaking = true;
+    // The picture after a step can cut Google off in the middle of a sentence.
+    // Nobody spoke then, and the answer to that picture is still to come.
+    if (e.interrupted && !e.started && this.turn?.handed) {
+      this.turn.reply = "";
+      this.turn.written = this.turn.splits = undefined;
+      return;
+    }
     if (
       e.started ||
       e.interrupted ||
@@ -441,6 +456,7 @@ class Gemini {
         : e.transcript;
       this.expect(turn, turn.heard);
     }
+    if (e.delta || e.visible || e.calls?.length) turn.answered = true;
     if (e.visible && turn.written !== null) {
       const text = (turn.written ?? "") + e.visible;
       turn.written = text.length <= spacingLimit ? text : null;
@@ -462,16 +478,47 @@ class Gemini {
       // Native NON_BLOCKING tools close the originating model turn before
       // generating a follow-up. The router folds the calls into response.done.
       if (turn.toolTurn) {
-        turn.toolTurn = false;
+        turn.toolTurn = turn.handed = turn.answered = false;
         return;
       }
       if (turn.pending) return;
+      // Google sometimes loses a whole answer, even one with a step in it.
+      // It sent nothing to do then, so it can decide again on a new picture.
+      const lost = this.direct && !turn.answered;
+      if (turn.heard?.trim()) turn.asked ??= spokenAgain;
+      if (lost && turn.asked && turn.again < 2) return this.again(turn);
       turn.controller.abort();
       this.turn = null;
       clearTimeout(this.timer);
-      this.done(finalReply(turn).trim() || "Done");
+      if (!lost) this.done(finalReply(turn).trim() || "Done");
+      else if (turn.rounds) this.done("Paused. Ask to continue.");
+      // Without any words it was only a noise.
+      else this.missed(!turn.asked);
       this.renewIfIdle();
     }
+  }
+  // A new picture for the AI, with what may be shared about it.
+  async look(turn) {
+    const data = await this.screen.update(this.direct);
+    if (this.turn !== turn) return;
+    const frame = this.screen.previous;
+    const hint = this.observe && (await this.observe(frame));
+    if (this.turn !== turn) return;
+    turn.invoke = this.bind?.(frame);
+    return { data, hint };
+  }
+  async again(turn) {
+    turn.again++;
+    this.deadline(turn);
+    const view = await this.look(turn);
+    if (!view) return;
+    // The next answer is about this picture, not about the one at the start.
+    turn.observed = true;
+    turn.requestFrame = turn.requestVersion = undefined;
+    this.expect(turn, turn.heard ?? turn.asked);
+    const { hint, data } = view;
+    const text = hint ? hint + "\n" + turn.asked : turn.asked;
+    for (const message of this.wire.text(text, data)) this.send(message);
   }
   renewIfIdle() {
     if (!this.renew || this.turn || this.speaking || this.closed) return;
@@ -483,6 +530,21 @@ class Gemini {
     if (calls.every((c) => this.seen.has(c.id))) return;
     const single = !!(turn.builtin || turn.target);
     if (single && turn.pending) return;
+    // It can also send the next call while the first one still runs. The result
+    // of the first one brings the new picture.
+    if (turn.pending && this.bind && turn.rounds + calls.length <= 20) {
+      const early = calls.filter(({ id }) => id && !this.seen.has(id));
+      turn.rounds += early.length;
+      for (const { id } of early) this.seen.add(id);
+      const results = early.map(({ id, name }) => ({
+        id,
+        name,
+        response: { output: oneAtATime },
+      }));
+      for (const message of this.wire.results(results, null, true))
+        this.send(message);
+      return;
+    }
     if (turn.pending || turn.rounds + calls.length > 20)
       throw Error("Paused. Ask to continue.");
     const ids = new Set();
@@ -498,8 +560,6 @@ class Gemini {
       ids.add(c.id);
       return modelSteps(c.args?.steps, this, single ? null : turn.invoke);
     });
-    if (this.bind && !single && batches.length > 1)
-      throw Error("Paused · Waiting for a new screen.");
     if (!this.screen.previous)
       throw Error("Waiting for a screen image. Retry your request.");
     if (
@@ -553,7 +613,8 @@ class Gemini {
         turn.observed = true;
       }
       for (const [i, steps] of batches.entries()) {
-        const skip = repeat || (i > 0 && single);
+        const later = !repeat && !single && this.bind && i > 0;
+        const skip = repeat || later || (i > 0 && single);
         let input = steps;
         if (!skip && turn.target && turn.reading) {
           const point = await turn.reading;
@@ -563,9 +624,14 @@ class Gemini {
               { action: "label", text: turn.target, ...point },
             ]);
         }
-        const output = skip
-          ? "This action already ran. The duplicate was skipped. Stop and wait for a new request."
-          : await (this.bind ? turn.invoke(input) : this.act(input));
+        const already = turn.partly
+          ? "The first part of this already ran, so nothing was sent now. Send only the rest."
+          : "This action already ran. The duplicate was skipped. Stop and wait for a new request.";
+        const output = later
+          ? oneAtATime
+          : skip
+            ? already
+            : await (this.bind ? turn.invoke(input) : this.act(input));
         if (this.turn !== turn) return;
         if (turn.invoke?.unsent?.()) {
           // Nothing ran, so it isn't done, and the same call isn't a repeat.
@@ -578,6 +644,10 @@ class Gemini {
           response: { output: output || "Executed" },
         });
       }
+      // It can send the same again because it heard that the rest is missing.
+      turn.partly = results.some(({ response }) =>
+        /\bnot sent\b/i.test(response.output),
+      );
       // The app already knows when an exact one-step request is complete.
       // Acknowledge it without asking the model to act or narrate again.
       if (single) {
@@ -591,16 +661,17 @@ class Gemini {
         return;
       }
       this.arm();
-      const data = await this.screen.update(this.direct);
-      if (this.turn !== turn) return;
-      const frame = this.screen.previous;
-      const hint = this.observe && (await this.observe(frame));
-      if (this.turn !== turn) return;
-      turn.invoke = this.bind?.(frame);
-      if (hint) results.at(-1).response.output += "\n" + hint;
+      const view = await this.look(turn);
+      if (!view) return;
+      if (view.hint) results.at(-1).response.output += "\n" + view.hint;
       turn.pending = null;
       this.deadline(turn);
-      for (const message of this.wire.results(results, data))
+      turn.answered = false;
+      turn.again = 0;
+      turn.asked = nextStep;
+      // The answer that asked for these steps may still be going on.
+      turn.handed = turn.toolTurn;
+      for (const message of this.wire.results(results, view.data))
         this.send(message);
     } catch (e) {
       if (this.turn === turn) throw e;

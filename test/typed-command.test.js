@@ -39,6 +39,8 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
       requestSingleInstanceLock: () => false,
       quit() {},
       on() {},
+      getVersion: () => "",
+      getLoginItemSettings: () => ({}),
     },
     globalShortcut: { isRegistered: () => true, unregister() {} },
     screen: {
@@ -57,9 +59,16 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
       dipToScreenRect: (_, rect) => rect,
       screenToDipPoint: (point) => point,
     },
-    systemPreferences: { isTrustedAccessibilityClient: () => true },
+    systemPreferences: {
+      isTrustedAccessibilityClient: () => true,
+      getMediaAccessStatus: () => "granted",
+    },
   });
-  stub("../app/updates", { Updates: class {} });
+  stub("../app/updates", {
+    Updates: class {
+      installs() {}
+    },
+  });
   // The fixture uses one unscaled monitor unless it provides native geometry.
   driver.cursorPixels ??= cursor;
   driver.monitorPixels ??= (rect) => rect;
@@ -90,7 +99,11 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
     });
     stub("../app/controls/window-mac", options.macSource);
   }
+  const { sharesNames } = require("../app/providers");
   stub("../app/providers", {
+    sharesNames,
+    credentials: () => ({}),
+    listensOnOpen: () => false,
     takeProviderEnvironment: () => ({}),
     availableKey: () => "chatgpt",
     readKey: () => "",
@@ -99,6 +112,8 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
     slots: {},
   });
   stub("../app/codex", { Subscription: Client });
+  stub("../app/gemini", { Gemini: Client });
+  stub("../app/minicpm", Client);
   const main = require.resolve("../app/main");
   // A real command must come from the bar's main frame.
   const ends = new EventEmitter();
@@ -151,6 +166,11 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
         fakeBar.act = act;
         fakeBar.observe = (frame)=>guard.observe(frame,true);
         fakeBar.take = media;
+      }
+      if (fakeBar.options.config) {
+        config = fakeBar.options.config;
+        guard.observe = async (_, share) => (share ? "names" : "");
+        fakeBar.settings = settings;
       }
       fakeBar.uncertain = () => {
         guard.unverified = true;
@@ -237,6 +257,38 @@ test("a late typed command failure cannot stop its replacement", async (t) => {
   attempts[2].reject(Error("current after restart"));
   await third;
   assert.deepEqual(errors, ["current", "current after restart"]);
+});
+
+test("AIs that button names don’t help never get them, whatever was saved", async (t) => {
+  for (const [provider, shared] of [
+    ["chatgpt", true],
+    ["routerlive", true],
+    ["gemini", false],
+    ["minicpm", false],
+  ])
+    for (const shareControls of [true, false]) {
+      let client;
+      class Client {
+        constructor(_, callbacks) {
+          client = callbacks;
+        }
+        async ask() {}
+        close() {}
+      }
+      const command = loadCommand(t, Client, {}, () => ({ x: 0, y: 0 }), {
+        config: { provider, shareControls },
+      });
+      await command({}, "Describe this picture");
+      const on = shared && shareControls;
+      assert.equal(client.controlRefs, on, provider);
+      // Opensky still reads them on this computer for its own checks.
+      assert.equal(await client.observe({}), on ? "names" : "", provider);
+      assert.equal(await client.observe({}, false), "", provider);
+      // Settings only offers a switch that does something.
+      const { controlNames, shareControls: shown } = command.bar.settings();
+      assert.deepEqual([controlNames, shown], [shared, on], provider);
+      command.stop();
+    }
 });
 
 test("only a held Enter waits and takeover prevents dispatch", async (t) => {
@@ -1046,3 +1098,104 @@ for (const platform of ["darwin", "win32", "linux"]) {
     },
   );
 }
+
+// The helper that knows the window isn't running at first, and leaves on Stop.
+test("Windows starts its helper again to choose and check one window", async (t) => {
+  const { createKeys } = require("../app/controls/windows");
+  const { PassThrough } = require("node:stream");
+  const token = "a".repeat(64);
+  const frame = { x: 0, y: 0, width: 600, height: 480 };
+  const helpers = [];
+  let answers = true;
+  let front = 942n;
+  const keys = createKeys(() => {
+    const child = Object.assign(new EventEmitter(), { exitCode: null });
+    child.stdin = new PassThrough();
+    child.stdout = new PassThrough();
+    child.kill = () => (child.exitCode = 0);
+    child.stdin.on("data", (line) => {
+      const { id, self } = JSON.parse(line);
+      if (!answers) return;
+      const focus = self && { window: token, frame };
+      setImmediate(() =>
+        child.stdout.write(JSON.stringify({ id, focus }) + "\n"),
+      );
+    });
+    helpers.push(child);
+    return child;
+  });
+  t.after(keys.dispose);
+  const running = () => helpers.filter((h) => h.exitCode === null).length;
+  const submit = loadCommand(
+    t,
+    class {
+      constructor() {
+        assert.fail("no model");
+      }
+    },
+    { active: () => front, monitorPixels: assert.fail },
+    () => ({ x: 0, y: 0 }),
+    {
+      platform: "win32",
+      frontWindow: () => null,
+      access: {
+        close: (options) => keys.close(options),
+        warm: (signal) => keys.warm(signal),
+        focus: () => keys.focus(),
+      },
+      desktopCapturer: { getSources: async () => [{ id: "window:942:0" }] },
+    },
+  );
+  t.after(submit.stop);
+  const select = async () => {
+    await submit.bar.showFromShortcut();
+    await submit({}, "use this window");
+    return submit.last().text;
+  };
+  for (const attempt of ["first", "again"]) {
+    assert.equal(await select(), "Using this window only.", attempt);
+    assert.equal(submit.bar.selection().token, token);
+    assert.equal(running(), 1);
+  }
+  // Another window came to the front while the helper was starting.
+  submit.stop();
+  let opening = submit.bar.showFromShortcut();
+  await Promise.resolve();
+  front = 943n;
+  await opening;
+  front = 942n;
+  await submit({}, "use this window");
+  assert.match(submit.last().text, /^Focus the window/);
+  assert.equal(submit.bar.selection(), null);
+
+  // Pressing the shortcut twice while it starts still chooses that window.
+  submit.stop();
+  let shown = 0;
+  submit.bar.focus = () => shown++;
+  submit.bar.isFocused = () => shown > 0;
+  opening = [submit.bar.showFromShortcut(), submit.bar.showFromShortcut()];
+  await Promise.all(opening);
+  assert.equal(shown, 1);
+  submit.bar.isFocused = () => false;
+  await submit({}, "use this window");
+  assert.equal(submit.last().text, "Using this window only.");
+
+  // It left by itself, and the next picture still comes from that window.
+  keys.dispose();
+  assert.equal(running(), 0);
+  assert.deepEqual(await submit.bar.source(), {
+    video: { id: "window:942:0" },
+  });
+
+  // Stop doesn't wait for a helper that never answers, and chooses nothing.
+  submit.stop();
+  assert.equal(running(), 0);
+  answers = false;
+  opening = submit.bar.showFromShortcut();
+  await tick();
+  assert.equal(running(), 1);
+  submit.stop();
+  await opening;
+  assert.equal(running(), 0);
+  assert.equal(submit.bar.selection(), null);
+});

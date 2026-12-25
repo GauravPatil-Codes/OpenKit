@@ -2,7 +2,7 @@
 
 A proud product of KIT Intellect Consulting Services · [kitintellect.com](https://kitintellect.com)
 
-OpenKit is the development repository for the VoiceKit Windows pilot, based on [Opensky](https://github.com/saadkamal/opensky) 0.9.12 under the [MIT licence](LICENSE). Copyright 2026 Saad Kamal and Opensky contributors.
+OpenKit is the development repository for the VoiceKit Windows pilot, based on [Opensky](https://github.com/saadkamal/opensky) 0.9.16 under the [MIT licence](LICENSE). Copyright 2026 Saad Kamal and Opensky contributors.
 
 ## KIT CEOs
 
@@ -16,9 +16,10 @@ Preview expansion runs locally. Submission uses the normal assistant, including 
 
 ## Build on Windows x64
 
-Use Node 22.13 or later and the Windows build prerequisites in [upstream documentation](https://github.com/saadkamal/opensky#build-from-source). From a clean checkout run:
+Use Node 24 (minimum Node 22.13) and the Windows build prerequisites in [upstream documentation](https://github.com/saadkamal/opensky#build-from-source). From a clean checkout run:
 
 ```powershell
+node scripts/check-lockfile.js
 npm ci
 node --test test/voicekit.test.js
 npm run voicekit:win

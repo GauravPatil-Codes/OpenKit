@@ -537,6 +537,14 @@ app
     assert.equal(await run("page"), "instructions");
     // Only Linux shares one pointer with the person.
     await open("more");
+    // The switch is gone while the AI in use doesn't get button names.
+    const names = row("Share button names");
+    const { controlNames } = await prefs();
+    for (const offered of [true, false]) {
+      await run(`applyPrefs({ ...prefs, controlNames: ${offered} })`);
+      assert.equal(await run(`!!${names}`), offered);
+    }
+    await run(`applyPrefs({ ...prefs, controlNames: ${controlNames} })`);
     const pause = row("Pause when I move the mouse");
     assert.equal(await run(`!!${pause}`), process.platform === "linux");
     const canChooseScreen = process.platform !== "linux" || driver.x11;
