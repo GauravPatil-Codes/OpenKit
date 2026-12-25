@@ -39,6 +39,8 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
       requestSingleInstanceLock: () => false,
       quit() {},
       on() {},
+      getVersion: () => "",
+      getLoginItemSettings: () => ({}),
     },
     globalShortcut: { isRegistered: () => true, unregister() {} },
     screen: {
@@ -57,9 +59,16 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
       dipToScreenRect: (_, rect) => rect,
       screenToDipPoint: (point) => point,
     },
-    systemPreferences: { isTrustedAccessibilityClient: () => true },
+    systemPreferences: {
+      isTrustedAccessibilityClient: () => true,
+      getMediaAccessStatus: () => "granted",
+    },
   });
-  stub("../app/updates", { Updates: class {} });
+  stub("../app/updates", {
+    Updates: class {
+      installs() {}
+    },
+  });
   // The fixture uses one unscaled monitor unless it provides native geometry.
   driver.cursorPixels ??= cursor;
   driver.monitorPixels ??= (rect) => rect;
@@ -90,7 +99,11 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
     });
     stub("../app/controls/window-mac", options.macSource);
   }
+  const { sharesNames } = require("../app/providers");
   stub("../app/providers", {
+    sharesNames,
+    credentials: () => ({}),
+    listensOnOpen: () => false,
     takeProviderEnvironment: () => ({}),
     availableKey: () => "chatgpt",
     readKey: () => "",
@@ -99,6 +112,8 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
     slots: {},
   });
   stub("../app/codex", { Subscription: Client });
+  stub("../app/gemini", { Gemini: Client });
+  stub("../app/minicpm", Client);
   const main = require.resolve("../app/main");
   // A real command must come from the bar's main frame.
   const ends = new EventEmitter();
@@ -151,6 +166,11 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
         fakeBar.act = act;
         fakeBar.observe = (frame)=>guard.observe(frame,true);
         fakeBar.take = media;
+      }
+      if (fakeBar.options.config) {
+        config = fakeBar.options.config;
+        guard.observe = async (_, share) => (share ? "names" : "");
+        fakeBar.settings = settings;
       }
       fakeBar.uncertain = () => {
         guard.unverified = true;
@@ -237,6 +257,38 @@ test("a late typed command failure cannot stop its replacement", async (t) => {
   attempts[2].reject(Error("current after restart"));
   await third;
   assert.deepEqual(errors, ["current", "current after restart"]);
+});
+
+test("AIs that button names don’t help never get them, whatever was saved", async (t) => {
+  for (const [provider, shared] of [
+    ["chatgpt", true],
+    ["routerlive", true],
+    ["gemini", false],
+    ["minicpm", false],
+  ])
+    for (const shareControls of [true, false]) {
+      let client;
+      class Client {
+        constructor(_, callbacks) {
+          client = callbacks;
+        }
+        async ask() {}
+        close() {}
+      }
+      const command = loadCommand(t, Client, {}, () => ({ x: 0, y: 0 }), {
+        config: { provider, shareControls },
+      });
+      await command({}, "Describe this picture");
+      const on = shared && shareControls;
+      assert.equal(client.controlRefs, on, provider);
+      // Opensky still reads them on this computer for its own checks.
+      assert.equal(await client.observe({}), on ? "names" : "", provider);
+      assert.equal(await client.observe({}, false), "", provider);
+      // Settings only offers a switch that does something.
+      const { controlNames, shareControls: shown } = command.bar.settings();
+      assert.deepEqual([controlNames, shown], [shared, on], provider);
+      command.stop();
+    }
 });
 
 test("only a held Enter waits and takeover prevents dispatch", async (t) => {
