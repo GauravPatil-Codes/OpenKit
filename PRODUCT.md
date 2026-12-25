@@ -557,7 +557,7 @@ On Windows, the first command after choosing a screen or pressing **Carry on** c
 | **SEE-4** | Pictures for the AI are never saved to disk by Opensky. |
 | **SEE-5** | While a question is open, no new picture goes to the AI. |
 | **SEE-6** | Opensky’s own pointer isn’t in the pictures. |
-| **SEE-7** | Opensky can read the names of visible buttons in the target window on the shared screen. The names stay on your computer unless you turn on **Share button names**. Which box has the keyboard, where it is and whether a control is checked, selected or expanded stay on your computer even with sharing on. On Windows, entries of a list count as buttons here. Their names never decide whether Opensky asks. Opensky never reads what’s inside text or password fields. |
+| **SEE-7** | Opensky can read the names of visible buttons in the target window on the shared screen. The names stay on your computer unless you turn on **Share button names**. Gemini Live from Google AI Studio never gets them, whatever you chose before, because it finds buttons better without them. Neither does MiniCPM Live, which can’t click. Settings doesn’t show the switch for these two. Which box has the keyboard, where it is and whether a control is checked, selected or expanded stay on your computer even with sharing on. On Windows, entries of a list count as buttons here. Their names never decide whether Opensky asks. Opensky never reads what’s inside text or password fields. |
 | **SEE-8** | A close-up is a read-only step. Up to three per request, each between 1% and 50% of each display dimension. Only the crop goes to the same connection for that step. If that part of the screen has changed since the AI saw it, the crop is discarded and the AI gets the whole screen again instead. No extra labels, files or clipboard writes. |
 | **SEE-9** | The full image used for safety checks and the crop come from one capture. Map the next point back to the shared screen, check the target and ask as usual. No input if the display changes or the point falls outside the crop. |
 
@@ -910,7 +910,7 @@ Settings open inside the bar, one page at a time. If you move the bar to a short
 | **More → Screen to share until you quit** | Which display Opensky sees, marks and records on Mac, Windows or X11 with multiple displays | The screen I’m using |
 | **More → One window only** | Limit typed requests to one window on Mac, Windows or X11. Open the bar with the shortcut from that window and type `use this window` | Off |
 | **More → Slower mouse** | Moves slowly, so you can follow along | Off |
-| **More → Share button names** | Helps your AI find things. Names can include private text | Off |
+| **More → Share button names** | Helps your AI find things. Names can include private text. Not shown for Gemini Live from Google AI Studio, which [never gets them](#seeing-the-screen) | Off |
 | **More → Pause when I move the mouse** | How much movement counts, during a click and before it. Linux only | Easily |
 | **More → Updates** | Automatic updates, and **Check now** | On |
 | **More → Set up again** | Opens setup | |

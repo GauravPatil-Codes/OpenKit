@@ -86,6 +86,7 @@ const {
   forgetKey,
   codexModels,
   liveModels,
+  sharesNames,
   slots,
   reviewLevel,
   askLess,
@@ -182,6 +183,9 @@ const tr = (text, values) => translate(locale, text, values);
 let visibility;
 const provider = () =>
   config.provider || availableKey(config, providerEnv) || "chatgpt";
+// The choice may have been saved before this AI stopped getting names.
+const namesShared = () =>
+  config.shareControls === true && sharesNames(provider());
 let auth;
 async function account(login) {
   auth?.close("Sign-in cancelled.");
@@ -904,9 +908,9 @@ function settings() {
     preferences: config.preferences || "",
     slow: !!config.slow,
     reviewMode: reviewMode(),
-    shareControls: config.shareControls === true,
-    // Only these desktops can name their buttons.
-    controlNames: !driver.hypr && !driver.gnome,
+    shareControls: namesShared(),
+    // Only these desktops can name their buttons, and not every AI gets them.
+    controlNames: !driver.hypr && !driver.gnome && sharesNames(connection),
     pointerMode: pointerMode(config.pointerMode),
     speed: config.speed || "",
     shortcut,
@@ -3243,9 +3247,9 @@ function connect() {
       if (!isWorkflow(text)) return undefined;
       return inPlace(() => runWorkflow(text, true));
     },
-    controlRefs: config.shareControls === true,
+    controlRefs: namesShared(),
     observe: (frame, share = true) =>
-      guard.observe(frame, share && config.shareControls === true),
+      guard.observe(frame, share && namesShared()),
     bind: (frame) =>
       bindScreen(frame, {
         display: left.pictures.includes(frame) ? left.display : shared(),
